@@ -2,7 +2,6 @@
 # This file contains our implementation of Columns.
 #
 # Student 1: Isaac Hong, 1011223187
-# Student 2: Name, Student Number (if applicable)
 #
 # We assert that the code submitted here is entirely our own 
 # creation, and will indicate otherwise when it is not.
@@ -25,7 +24,7 @@ ADDR_DSPL:
 # The address of the keyboard. Don't forget to connect it!
 ADDR_KBRD:
     .word 0xffff0000
-
+# The gem colours for the game. 
 GEM_COLOURS:
     .word 0xFF2400          # Red (Scarlet) colour
     .word 0xFFAD00          # Orange (Neon Orange) colour
@@ -33,28 +32,51 @@ GEM_COLOURS:
     .word 0x00A86B          # Green (Jade) colour
     .word 0x2832C2          # Blue (Lapis) colour
     .word 0x645394          # Purple (Ultra Violet) colour
-    
+# Black (For the background)    
+BLACK:
+    .word 0x000000
+# Grey (For borders)
+GREY:
+    .word 0x808080
+GREEN:
+    .word 0x4CBB17
+ORANGE:
+    .word 0xED9121
+BRIGHT_RED:
+    .word 0xFF0000
+BLUE: 
+    .word 0x0000FF
 
 ##############################################################################
 # Mutable Data
 ##############################################################################
+# Store gem information (colour) for the active/current gem column. 3 gems and 4 bytes per gem [top, middle, bottom].
+CURR_GEMS: 
+    .space 12
+# Store next_gem information (colours).
+NEXT_GEM:
+    .space 12
 
-CURR_GEMS:
-    .space 12       # to store information on the current column of gems 3 * 4 bytes: [top, middle, bottom]
-CURR_POS:
-    .word 4, 0
-PREV_POS:
-    .word 4, 0
+SAVED_GEM:
+    .space 12
     
-GAME_BOARD:
-    .space 312      # 6x13 playing field and 4 bytes per cell.
-
-MATCHED_MARKS:
-    .space 312
-    
-MATCH_HORIZONTAL: .word 1
-MATCH_VERTICAL:   .word 2  
-MATCH_DIAGONAL:   .word 3
+SAVED_USED:
+    .word 0         #0 => false
+# Store next_gem 1
+# RECALL: Top left corner is (0,0)
+# X-coordinate of where columns spawn
+init_x:
+    .word 4
+# Y-coordinate of where columns spawn
+init_y:
+    .word 1
+# Keeps track of cleared rows/columns/diagonals
+CLEARED_R_C_D:
+    .word 0
+AUTO_FALL_COUNTER:
+    .word 0
+AUTO_FALL_SPEED:
+    .word 0
     
 ##############################################################################
 # Code
@@ -64,71 +86,149 @@ MATCH_DIAGONAL:   .word 3
 
     # Run the game.
 main:
-    li $t1, 0x808080        # $t1 = grey
+    lw $t1, GREY
+    jal mode_select_screen
+    # Initialize the game
+    lw $t1, BLACK        # $t1 = BLACK
     lw $t0, ADDR_DSPL       # $t0 = base address for display
     
+    addi $a0, $zero, 0      
+    addi $a1, $zero, 0      
+    addi $a2, $zero, 16     
+    addi $a3, $zero, 16  
+    jal draw_rect
+    
+    lw $t1, GREY
     # top border
     addi $a0, $zero, 0      # set X coordinate to 0
     addi $a1, $zero, 0      # set Y coordinate to 0
     addi $a2, $zero, 8      # set line length to 8
-    jal draw_hor_line       # call the line drawing code 
+    jal draw_hor_line       # call the horizontal line drawing code 
     
     # bottom border
     addi $a0, $zero, 0      # set X coordinate to 0
-    addi $a1, $zero, 15     # set Y coordinate to 15
+    addi $a1, $zero, 14     # set Y coordinate to 15 [0,...,14] => 0 is top line, 14 is bottom line so 1-13 is the 13 rows
     addi $a2, $zero, 8      # set line length to 8
-    jal draw_hor_line       # call the line drawing code 
+    jal draw_hor_line       # call the horizontal line drawing code 
     
     # left side border
     addi $a0, $zero, 0      # set X coordinate to 0
     addi $a1, $zero, 0      # set Y coordinate to 0
-    addi $a2, $zero, 15      # set line length to 8
-    jal draw_ver_line       # call the line drawing code 
+    addi $a2, $zero, 14     # set line length to 14
+    jal draw_ver_line       # call the vertical line drawing code 
     
     # right side border
     addi $a0, $zero, 7      # set X coordinate to 7
     addi $a1, $zero, 0      # set Y coordinate to 0
-    addi $a2, $zero, 15      # set line length to 8
-    jal draw_ver_line       # call the line drawing code 
+    addi $a2, $zero, 14     # set line length to 14
+    jal draw_ver_line       # call the vertical line drawing code 
     
-    jal init_board
-    jal draw_init_column
-    jal draw_current_col
+    #######
+    ## S ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 18
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 17
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 16
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 16
+    li $a1, 11
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 16
+    li $a1, 12
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 17
+    li $a1, 12
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 18
+    li $a1, 12
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 18
+    li $a1, 13
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 18
+    li $a1, 14
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 17
+    li $a1, 14
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 16
+    li $a1, 14
+    jal draw_pixel
+    
+    jal Generate_Next_Col 
+    jal spawn_new_col
     
 game_loop:
     # 1a. Check if key has been pressed
 	li 		$v0, 32
 	li 		$a0, 1
 	syscall
-
     lw $t0, ADDR_KBRD                   # $t0 = base address for keyboard
     lw $t8, 0( $t0 )                      # Load first word from keyboard
     
+
     # if no keys have been pressed, loop on the game loop
-
-
+    
     # 1b. Check which key has been pressed => In keyboard_input function
     beq $t8, 1, keyboard_input          # If first word 1, key is pressed
-	
-    # 2a. Check for collisions
     
+    ################
+    ##  AUTO-FALL ##
+    ################
+    # Increment auto-fall counter
+    lw $t1, AUTO_FALL_COUNTER
+    addi $t1, $t1, 1
+    sw $t1, AUTO_FALL_COUNTER
     
-	# 2b. Update locations (capsules)
+    # Check if it's time to auto-fall
+    lw $t2, AUTO_FALL_SPEED
+    blt $t1, $t2, skip_auto_fall
+    
+    # Reset counter and move down
+    sw $zero, AUTO_FALL_COUNTER
+    
+    # Clear, move down, redraw
+    jal clear_column
+    jal auto_move_down
+    jal draw_column
 	
-	
-	# 3. Draw the screen
-	
-	
-	# 4. Sleep
-
+	skip_auto_fall:
+    # 4. Sleep
+    li $v0, 32
+    li $a0, 16          # 60 FPS (16ms delay)
+    syscall
+    
     # 5. Go back to Step 1
     j game_loop
 
+##############################################################################################
+##                                  MILESTONE #1 Main Functions                             ##
+##############################################################################################
+# a) Draw the grid representing the playing field.
+# b) Draw the first three-gem column (at the initial location) with random colors (6 overall colors to choose from).
+
 ################################
-## The draw_hor_line function ##
+## The draw_hor_line function ##        || FROM CLASS ||
 ################################
 ## - Draws a horizontal line from a given X and Y coordinate (for the start) and its length
 draw_hor_line:
+    lw $t0, ADDR_DSPL
     sll $a0, $a0, 2         # multiply the X coordinate by 4 to get the horizontal offset
     add $t2, $t0, $a0       # add this horizontal offset to $t0, and store result in $t2
     sll $a1, $a1, 7         # multiply the Y coordinate by 128 to get the vertical offset
@@ -140,14 +240,14 @@ draw_hor_line:
     
     h_line_loop_start: 
         beq $t2, $t3, h_line_loop_end       # check if $t0 has reached the final location of the line
-        sw $t1, 0( $t2 )                    # paint the current pixel grey (#808080)
+        sw $t1, 0( $t2 )                    # paint the current pixel grey
         addi $t2, $t2, 4                    # move $t0 to the next pixel in the row.
         j h_line_loop_start                 # jump to the start of the loop
     h_line_loop_end:                        
         jr $ra                              # return to the calling program
-
+    
 ################################
-## The draw_ver_line function ##
+## The draw_ver_line function ##        || ADAPTED FROM "draw_hor_line" ||
 ################################
 ## - Draws a vertical line from a given X and Y coordinate (starting pixel) and its length. 
 draw_ver_line:
@@ -161,190 +261,16 @@ draw_ver_line:
     
     v_line_loop_start:
         beq $t2, $t3, v_line_loop_end
-        sw $t1, 0( $t2 )                    # paint the current pixel grey (#808080)
+        sw $t1, 0( $t2 )                    # paint the current pixel grey
         addi $t2, $t2, 128                  # move $t2 to the next pixel in the row.
         j v_line_loop_start                 # jump to the start of the loop
         
     v_line_loop_end:
         jr $ra
-
-####################################
-## Drawing first column (revised) ##
-####################################
-draw_init_column:
-    ## Saving the return address of where this function was called initally
-    addi $sp, $sp, -4           # Move stack pointer to an empty location 
-    sw $ra, 0($sp)              # Push $ra into the stack
-    
-    la $t9, CURR_GEMS           # Load address of CURR_GEMS
-    
-    ## Generation on 3 random gems and storing them into CURR_GEMS
-    jal rand_num_gen_6
-    sw $a0, 0( $t9 )
-    
-    jal rand_num_gen_6
-    sw $a0, 4( $t9 )
-    
-    jal rand_num_gen_6
-    sw $a0, 8( $t9 )
-    
-    # Place column in initial gird position wrt border (x=4, y = 1) => result of border writing. 
-    la $t8, CURR_POS
-    li $t7, 4
-    sw $t7, 0( $t8 )
-    li $t7, 0
-    sw $t7, 4( $t8 )
-    
-    la $t8, PREV_POS
-    li $t7, 4
-    sw $t7, 0( $t8 )
-    li $t7, 0
-    sw $t7, 4( $t8 )
-    
-    lw $ra, 0($sp)
-    addi $sp, $sp, 4
-    jr $ra
-
-#########################
-## Draw current column ##
-#########################
-draw_current_col:
-    addi $sp, $sp, -4
-    sw $ra, 0( $sp )
-    
-    jal draw_board
-    # Clear previous column_pos
-    jal clear_prev_col
-    
-    jal draw_col_at_curr_pos
-    
-    la $t0, CURR_POS
-    la $t1, PREV_POS
-    lw $t2, 0( $t0 )
-    lw $t3, 4( $t0 )
-    sw $t2, 0( $t1 )
-    sw $t3, 4( $t1 )
-    
-    lw $ra, 0( $sp )
-    addi $sp, $sp, 4
-    jr $ra
-
-###########################
-## Clear previous column ##
-###########################
-clear_prev_col:
-    addi $sp, $sp, -4
-    sw $ra, 0( $sp )
-    
-    # Get previous position
-    la $t8, PREV_POS
-    lw $t4, 0($t8)          # prev x position
-    lw $t5, 4($t8)          # prev y position
-    
-    # Calculate base address for previous position
-    lw $t0, ADDR_DSPL
-    addi $t4, $t4, 1        # Adjust for border (inner field starts at 1,1)
-    addi $t5, $t5, 1
-    
-    sll $t6, $t4, 2         # x * 4
-    add $t2, $t0, $t6
-    sll $t6, $t5, 7         # y * 128
-    add $t2, $t2, $t6
-    
-    li $t1, 0x000000        # Black color for clearing
-    
-    # Clear top position
-    sw $t1, 0($t2)
-    # Clear middle position  
-    addi $t2, $t2, 128
-    sw $t1, 0($t2)
-    # Clear bottom position
-    addi $t2, $t2, 128
-    sw $t1, 0($t2)
-    
-    lw $ra, 0( $sp )
-    addi $sp, $sp, 4
-    jr $ra
-#####################################
-## Draw column in current position ##
-#####################################
-draw_col_at_curr_pos:
-    addi $sp, $sp, -4
-    sw $ra, 0( $sp )
-    
-    # Get the current position
-    la $t8, CURR_POS
-    lw $t4, 0( $t8 )            # RECALL this is x position
-    lw $t5, 4( $t8 )            # RECALL this is y position
-    
-    # Take gem colours
-    la $t9, CURR_GEMS
-    lw $s1, 0( $t9 )
-    lw $s2, 4( $t9 )
-    lw $s3, 8( $t9 )
-    
-    la $s4, GEM_COLOURS
-    sll $s1, $s1, 2
-    add $s5, $s4, $s1
-    lw $s1, 0( $s5 )
-    
-    sll $s2, $s2, 2
-    add $s5, $s4, $s2
-    lw $s2, 0( $s5 )
-    
-    sll $s3, $s3, 2
-    add $s5, $s4, $s3
-    lw $s3, 0( $s5 )
-    
-    lw $t0, ADDR_DSPL
-    addi $t4, $t4, 1
-    addi $t5, $t5, 1
-    
-    sll $t6, $t4, 2
-    add $t2, $t0, $t6
-    sll $t6, $t5, 7
-    add $t2, $t2, $t6
-    
-    # Draw top gem
-    sw $s1, 0($t2)
-    # Draw middle gem
-    addi $t2, $t2, 128
-    sw $s2, 0($t2)
-    # Draw bottom gem
-    addi $t2, $t2, 128
-    sw $s3, 0($t2)
-    
-    lw $ra, 0($sp)
-    addi $sp, $sp, 4
-    jr $ra
-    
-###########################
-## Rotating Gem Function ##
-###########################
-rotate_gems:
-    addi $sp, $sp, -4
-    sw $ra, 0( $sp )
-    
-    la $t9, CURR_GEMS
-    
-    # Take the current gems
-    lw $t0, 0 ( $t9 )
-    lw $t1, 4 ( $t9 )
-    lw $t2, 8 ( $t9 )
-    
-    # Rotate gems: 
-    # TOP => MIDDLE; MIDDLE => BOTTOM; BOTTOM => TOP
-    sw $t2, 0( $t9 )
-    sw $t0, 4( $t9 )
-    sw $t1, 8( $t9 )
-    
-    lw $ra, 0($sp)
-    addi $sp, $sp, 4
-    jr $ra
-
-######################################
-## Random Number Generator (0,...,5)##
-######################################
+        
+#######################################
+## Random Number Generator (0,...,5) ##      || FROM PROJECT HANDOUT ||
+#######################################
 ## Generates a random number bewteen (0,...,5) and stores it in $a0
 rand_num_gen_6:
     li $v0, 42
@@ -352,28 +278,152 @@ rand_num_gen_6:
     li $a1, 6
     syscall
     jr $ra
+    
+########################
+##  Generate a column ##
+########################
+## Generates a column of 3 gems of random colour [calls to rand_num_gen_6]
+Generate_Column_Colours:
+    ## Saving the return address of where this function was called initally
+    addi $sp, $sp, -4           # Move stack pointer to an empty location 
+    sw $ra, 0( $sp )            # Push $ra into the stack
+    
+    la $t9, CURR_GEMS           # Load address of CURR_GEMS so that it can be access to store gem information.
+    la $t8, GEM_COLOURS         # Load addess of the array of gem colours into $t8
+    
+    # Then get 3 gem colours by calling "rand_num_gen_6" and store it in CURR_GEMS:
+    # GEM NUMBER ONE
+    jal rand_num_gen_6          # Random num from (0,...,5) 
+    sll $t7, $a0, 2             # Get an address from the index generated (so if 0, then 0 * 4 => 0th index to look at in GEM_COLOURS array)
+    add $t7, $t8, $t7           # GET COLOUR FROM INDEX BY LOOKING AT CORRESPONDING GEM_COLOUR
+    lw $t6, 0( $t7 )            # STORE INTO CURR_GEMS
+    sw $t6, 0( $t9 )
+    
+    # GEM NUMBER TWO
+    jal rand_num_gen_6          # Random num from (0,...,5)
+    sll $t7, $a0, 2             # Get an address from the index generated (so if 0, then 0 * 4 => 0th index to look at in GEM_COLOURS array)
+    add $t7, $t8, $t7           # GET COLOUR FROM INDEX BY LOOKING AT CORRESPONDING GEM_COLOUR
+    lw $t6, 0( $t7 )            # STORE INTO CURR_GEMS
+    sw $t6, 4( $t9 )
+    
+    # GEM NUMBER THREE
+    jal rand_num_gen_6          # Random num from (0,...,5)
+    sll $t7, $a0, 2             # Get an address from the index generated (so if 0, then 0 * 4 => 0th index to look at in GEM_COLOURS array)
+    add $t7, $t8, $t7           # GET COLOUR FROM INDEX BY LOOKING AT CORRESPONDING GEM_COLOUR
+    lw $t6, 0( $t7 )            # STORE INTO CURR_GEMS
+    sw $t6, 8( $t9 )
+    
+    lw $ra, 0 ( $sp )           # Pop $ra from the stack
+    addi $sp, $sp, 4            # Move the stack pointer back.
+    
+    jr $ra                      # Return to the calling function
+
+###########################
+## Draw a singular pixel ##     || Here 1 pixel <=> 1 gem ||
+###########################
+draw_pixel:
+    ## Saving the return address of where this function was called initally
+    addi $sp, $sp, -4           # Move stack pointer to an empty location 
+    sw $ra, 0( $sp )            # Push $ra into the stack
+    
+    sll $a0, $a0, 2             # multiply the X coordinate by 4 to get the horizontal offset
+    
+    lw $t0, ADDR_DSPL
+    add $t8, $t0, $a0           # add this horizontal offset to $t0, and store result in $t8
+    sll $a1, $a1, 7             # multiply the Y coordinate by 128 to get the vertical offset
+    add $t9, $t8, $a1           # add this vertical offset to $t9
+    
+    sw $a2, 0( $t9 )            # paint the pixel at $t9 with the colour represented by the passed in $a2
+    
+    lw $ra, 0 ( $sp )           # Pop $ra from the stack
+    addi $sp, $sp, 4            # Move the stack pointer back.
+    
+    jr $ra                      # Return to the calling function 
+    
+########################
+## Draw Actual Column ##
+########################
+draw_column:
+    # Save $ra
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+    
+    # Load base information
+    la   $t1, CURR_GEMS       # pointer to gem colours
+    lw   $t2, init_x          # column X (cell coords)
+    lw   $t3, init_y          # column Y (cell coords)
+
+    # GEM 1 (top)
+    lw   $a2, 0($t1)          # gem colour
+
+    # Convert board coords -> pixel coords
+    sll  $a0, $t2, 0          # x pixel = init_x
+    sll  $a1, $t3, 0          # y pixel = init_y
+    jal  draw_pixel
+
+    # GEM 2 (middle)
+    lw   $a2, 4($t1)          # gem colour
+    
+    # Move one down for middle pixel.
+    addi $t4, $t3, 1          # y + 1
+    # Convert board coords -> pixel coords
+    sll  $a0, $t2, 0          # x pixel = init_x
+    sll  $a1, $t4, 0          # y pixel = init_y + 1
+    jal  draw_pixel
+
+    # GEM 3 (bottom)
+    lw   $a2, 8($t1)          # gem colour
+    
+    # Move two down for middle pixel.
+    addi $t4, $t3, 2          # y + 2
+    # Convert board coords -> pixel coords
+    sll  $a0, $t2, 0          # x pixel = init_x
+    sll  $a1, $t4, 0          # y pixel = init_y + 2
+    jal  draw_pixel
+
+    lw $ra, 0 ( $sp )           # Pop $ra from the stack
+    addi $sp, $sp, 4            # Move the stack pointer back.
+    
+    jr $ra                      # Return to the calling function 
+
+
+##############################################################################################
+##                                  MILESTONE #2 Main Functions                             ##
+##############################################################################################
+# a) Move the column in response to the W, A, S and D keys (to make the column move left and right, rotate and drop).
+# b) Re-paint the screen regularly to reflect the current layout of the pieces (60 times per second is the recommended frequency).
+# c) Allow the player to press a key (e.g. ‘q’) to quit the game.
 
 ############################
 ## Keyboard Input Handler ##
 ############################
 keyboard_input:                         # A key is pressed
-    addi $sp, $sp, -8
-    sw $t0, 4( $sp )
+    addi $sp, $sp, -4
     sw $ra, 0( $sp )
     
-    lw $a0, 4( $t0 )                      # Load second word from keyboard
+    lw $a0, 4( $t0 )                    # Load second word from keyboard
     
     beq $a0, 0x71, respond_to_Q         # Check if the key q was pressed
     beq $a0, 0x77, respond_to_W         # Check if the key w was pressed
     beq $a0, 0x61, respond_to_A         # Check if the key a was pressed
     beq $a0, 0x73, respond_to_S         # Check if the key s was pressed
     beq $a0, 0x64, respond_to_D         # Check if the key d was pressed
-
-keyb_input_done:
-    lw $ra, 0( $sp )
-    lw $t0, 4( $sp )
-    addi $sp, $sp, 8
-    j game_loop
+    
+    ##########################
+    ## PAUSE IMPLEMENTATION ##
+    ##########################
+    beq $a0, 0x70, respond_to_P 
+    
+    #########################
+    ## SAVE IMPLEMENTATION ##
+    #########################
+    beq $a0, 0x68, respond_to_H   # 'h' => hold
+    
+    keyboard_input_done:
+    lw $ra, 0 ( $sp )           # Pop $ra from the stack
+    addi $sp, $sp, 4            # Move the stack pointer back.
+    
+    jr $ra                      # Return to the calling function 
     
     ##########################################
     ## Responding to Q input (Quiting Game) ##
@@ -381,879 +431,2264 @@ keyb_input_done:
     respond_to_Q:
 	   li $v0, 10                      # Quit gracefully
 	   syscall
-	
+	   
 	#########################################
     ## Responding to W input (Rotate gems) ##
     #########################################
     respond_to_W:
-        jal rotate_gems
-        jal draw_current_col
-        j keyb_input_done
-    
+        jal rotate
+        jal draw_column
+        j keyboard_input_done
+        
     #######################################
     ## Responding to A input (Move Left) ##
     #######################################
     respond_to_A:
-        jal check_collision_left
-        bne $v0, $zero, keyb_input_done
-        la $t1, CURR_POS
-        lw $t2, 0( $t1 )                  # Current x
-        addi $t2, $t2, -1
-        sw $t2, 0( $t1 )
-        jal draw_current_col
-        j keyb_input_done
+        jal clear_column
+        jal move_left
+        jal draw_column
+        j keyboard_input_done
         
     #######################################
     ## Responding to S input (Move Down) ##
     #######################################
     respond_to_S:
-        jal check_collision_down
-        bne $v0, 0, land_current
-        la $t1, CURR_POS
-        lw $t2, 4( $t1 )                  # Current y
-        addi $t2, $t2, 1
-        sw $t2, 4( $t1 )
-        jal draw_current_col
-        j keyb_input_done
-        
-    land_current: 
-        jal land_column
-        j keyb_input_done
+        sw $zero, AUTO_FALL_COUNTER
+        jal clear_column
+        jal move_down
+        jal draw_column
+        j keyboard_input_done
         
     ########################################
     ## Responding to D input (Move Right) ##
     ########################################
     respond_to_D:
-        jal check_collision_right
-        bne $v0, $zero, keyb_input_done
-        la $t1, CURR_POS
-        lw $t2, 0( $t1 )                  # Current x
-        addi $t2, $t2, 1
-        sw $t2, 0( $t1 )
-        jal draw_current_col
-        j keyb_input_done
+        jal clear_column
+        jal move_right
+        jal draw_column
+        j keyboard_input_done
         
-############################################
-## return to gameloop as move is finished ##
-############################################
-move_done:
-    j game_loop
-
-##################
-## End the game ##
-##################
-end_game:
-	li $v0, 10                      # Quit gracefully
-	syscall
-
-##################################################################
-## Initialse the board in memory where collsions can be checked ##
-##################################################################
-init_board:
-    la $t0, GAME_BOARD
-    li $t1, 0
-    li $t2, 78
-    
-init_board_loop:
-    beq $t1, $t2, init_board_done
-    sw $zero, 0( $t0 )
-    addi $t0, $t0, 4
-    addi $t1, $t1, 1
-    j init_board_loop
-    
-init_board_done:
-    jr $ra
-    
-########################
-## Collision Checking ##
-########################
-
-check_collision_left:
+###########################
+## Rotating Gem Function ##
+###########################
+rotate:
     addi $sp, $sp, -4
     sw   $ra, 0($sp)
 
-    la   $t0, CURR_POS
-    lw   $t1, 0($t0)
-    lw   $t2, 4($t0)
+    la   $t7, CURR_GEMS      # pointer to [top, middle, bottom]
 
-    addi $t3, $t2, 1
+    lw   $t4, 0($t7)         # old top
+    lw   $t5, 4($t7)         # old middle
+    lw   $t6, 8($t7)         # old bottom
 
-    addi $t4, $t1, -1
-    bltz $t4, collision_left_return
+    # rotation:
+    # top    -> middle
+    # middle -> bottom
+    # bottom -> top
 
-    move $a0, $t4
-    move $a1, $t3
-    jal  get_board_value     # safe now
+    sw   $t6, 0($t7)         # new top = old bottom
+    sw   $t4, 4($t7)         # new middle = old top
+    sw   $t5, 8($t7)         # new bottom = old middle
 
-    bne  $v0, $zero, collision_left_return
-
-    li $v0, 0
-    j finish_collision_left
-
-collision_left_return:
-    li $v0, 1
-
-finish_collision_left:
-    lw $ra, 0($sp)
+    lw   $ra, 0($sp)
     addi $sp, $sp, 4
-    jr $ra
-
-check_collision_right:
-    addi $sp, $sp, -4
-    sw   $ra, 0($sp)
-
-    la   $t0, CURR_POS
-    lw   $t1, 0($t0)
-    lw   $t2, 4($t0)
-
-    addi $t3, $t2, 1
-
-    addi $t4, $t1, 1
-    li   $t5, 5
-    bgt  $t4, $t5, collision_right_return
-
-    move $a0, $t4
-    move $a1, $t3
-    jal  get_board_value     # overwrites $ra → but saved!
-
-    bne  $v0, $zero, collision_right_return
-
-    li $v0, 0
-    j finish_collision_right
-
-collision_right_return:
-    li $v0, 1
-
-finish_collision_right:
-    lw $ra, 0($sp)
-    addi $sp, $sp, 4
-    jr $ra
-    
-check_collision_down:
-    la $t0, CURR_POS
-    lw $t1, 4( $t0 )                    # current y
-    lw $t2, 0( $t0 )                    # current x
-    # Check bottom boundary
-    addi $t3, $t1, 2                    # bottom gem's Y pos
-    li $t4, 13                          # Max y for 3-high column
-    bge $t3, $t4, collision_down
-    
-    # Check if space below is occupied in board
-    addi $t4, $t1, 3
-    bge $t4, 13, no_collision_down
-    
-    la $t5, GAME_BOARD
-    li $t6, 24
-    mul $t7, $t4, $t6               # (y+3) * 52
-    sll $t8, $t2, 2                 # x * 4
-    add $t5, $t5, $t7
-    add $t5, $t5, $t8
-    lw $t9, 0( $t5 )                  # Get board value
-    
-    bne $t9, 0, collision_down      # If occupied, collision
-    
-    no_collision_down:
-        li $v0, 0
-        jr $ra
-
-########################
-## Get Board Value   ##
-########################
-# Input: $a0 = x, $a1 = y
-# Output: $v0 = value at board position
-get_board_value:
-    la $t0, GAME_BOARD
-    li $t1, 24              # 6 columns * 4 bytes = 24 bytes per row
-    mul $t2, $a1, $t1       # y * 24
-    sll $t3, $a0, 2         # x * 4
-    add $t0, $t0, $t2
-    add $t0, $t0, $t3
-    lw $v0, 0( $t0 )
-    jr $ra
-
-collision_down:
-    li $v0, 1
-    jr $ra
-    
-####################
-## Column Landing ##
-####################
-land_column:
-    addi $sp, $sp, -12
-    sw   $ra, 8($sp)
-    sw   $s0, 4($sp)
-    sw   $s1, 0($sp)
-    
-    # Gems currently landing go to board.
-    la   $t0, CURR_POS
-    lw   $t1, 0($t0)        # current x
-    lw   $t2, 4($t0)        # current y (top of column)
-    
-    la   $t3, CURR_GEMS
-    lw   $t4, 0($t3)        # Top gem
-    lw   $t5, 4($t3)        # Middle gem
-    lw   $t6, 8($t3)        # Bottom gem
-    
-    la   $t7, GAME_BOARD
-    li   $t8, 24            # row stride = 6 * 4 bytes
-    
-    # Precompute x * 4
-    sll  $s0, $t1, 2        # s0 = x * 4
-    
-    # Top gem at (x, y)
-    mul  $t9, $t2, $t8      # y * 24
-    add  $s1, $t7, $t9
-    add  $s1, $s1, $s0
-    sw   $t4, 0($s1)
-    
-    # Middle gem at (x, y+1)
-    addi $t0, $t2, 1
-    mul  $t9, $t0, $t8
-    add  $s1, $t7, $t9
-    add  $s1, $s1, $s0
-    sw   $t5, 0($s1)
-    
-    # Bottom gem at (x, y+2)
-    addi $t0, $t2, 2
-    mul  $t9, $t0, $t8
-    add  $s1, $t7, $t9
-    add  $s1, $s1, $s0
-    sw   $t6, 0($s1)
-    
-    ######################################
-    # 1) Resolve all matches & gravity   #
-    ######################################
-    jal  check_all_matches   # this will loop until no more matches
-    
-    ##########################################
-    # 2) Check spawn cell on final board     #
-    ##########################################
-    la   $t7, GAME_BOARD
-    li   $t8, 24
-    li   $t9, 0              # y = 0
-    mul  $t9, $t9, $t8       # 0 * 24 = 0
-    li   $s0, 4              # x = 4 (spawn column)
-    sll  $s0, $s0, 2         # 4 * 4 = 16
-    add  $s1, $t7, $t9
-    add  $s1, $s1, $s0
-    lw   $s2, 0($s1)         # value at (4,0)
-    
-    bne  $s2, $zero, end_game   # if occupied after gravity, game over
-    
-    ##########################################
-    # 3) Safe to spawn new column and draw   #
-    ##########################################
-    jal  generate_new_column
-    jal  draw_current_col
-    
-    lw   $s1, 0($sp)
-    lw   $s0, 4($sp)
-    lw   $ra, 8($sp)
-    addi $sp, $sp, 12
     jr   $ra
 
-    
-###########################
-## Generate a New Column ##
-###########################
-generate_new_column:
+########################
+## Move Left function ##
+########################
+move_left:
     addi $sp, $sp, -4
     sw $ra, 0( $sp )
     
-    la $t9, CURR_GEMS
+    lw $t9, BLACK                           # get colour black for comparison
+    lw $t1, init_x                          # x-coord
+    lw $t2, init_y                          # y-coord
+    addi $t1, $t1, -1                       # (x-1, y) => Movement to right side.
+    addi $t2, $t2, 2                        # check bottom gem only. 
     
-    jal rand_num_gen_6
-    sw $a0, 0( $t9 )
+    move $a0, $t1
+    move $a1, $t2
+    jal get_pixel
+    bne $v0, $t9, no_move
     
-    jal rand_num_gen_6
-    sw $a0, 4( $t9 )
+    lw $t0, init_x
+    ble $t0, 1, no_move    # Don't move if at left edge
+    addi $t0, $t0, -1
+    sw $t0, init_x
     
-    jal rand_num_gen_6
-    sw $a0, 8( $t9 )
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
     
-    la $t8, CURR_POS
-    li $t7, 4
-    sw $t7, 0( $t8 )
-    li $t7, 0
-    sw $t7, 4( $t8 )
+    jr $ra
+########################
+## Move Down function ##
+########################
+move_down: 
+    addi $sp, $sp, -4
+    sw $ra, 0( $sp )
     
-    la $t8, PREV_POS
-    li $t7, 4
-    sw $t7, 0( $t8 )
-    li $t7, 0
-    sw $t7, 4( $t8 )
+    lw $t9, BLACK               # Store colour black into $t9
+    lw $t1, init_x              # Store the x-coord in $t1
+    lw $t2, init_y              # Store the y-coord in $t2
+    addi $t2, $t2, 3            # bottom gem + 1 (y + 3)
+
+    move $a0, $t1
+    move $a1, $t2
+    jal get_pixel
+
+    bne $v0, $t9, move_down_land   # if not black -> land column
+
+    # If it is black: just move down one
+    lw   $t2, init_y
+    addi $t2, $t2, 1
+    sw   $t2, init_y
+
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr $ra
+
+move_down_land:
+    # unwind this function's frame FIRST
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+
+    # now jump to shared landing logic
+    j land_column_and_gen
+
+#########################
+## Move Right function ##
+#########################
+move_right:
+    addi $sp, $sp, -4
+    sw $ra, 0( $sp )
+    
+    lw $t9, BLACK                           # get colour black for comparison
+    lw $t1, init_x                          # x-coord
+    lw $t2, init_y                          # y-coord
+    addi $t1, $t1, 1                        # (x+1, y) => Movement to right side.
+    addi $t2, $t2, 2                        # check bottom gem only. 
+    
+    move $a0, $t1
+    move $a1, $t2
+    jal get_pixel
+    bne $v0, $t9, no_move
+    
+    lw $t0, init_x
+    bge $t0, 6, no_move                    # Don't move if at right edge
+    add $t0, $t0, 1
+    sw $t0, init_x
+
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    
+    jr $ra
+    
+#########################
+## Clear Actual Column ##
+#########################
+clear_column:
+    # Save $ra
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+    
+    # Load background color
+    lw   $t6, BLACK     # $t6 = 0x000000 (Black)
+    
+    # Load column coordinates
+    lw   $t2, init_x    # column X (cell coords)
+    lw   $t3, init_y    # column Y (cell coords)
+
+    # Gem 1 (top) - Erase
+    move $a2, $t6       # Color = Black
+    move $a0, $t2       # x pixel = init_x
+    move $a1, $t3       # y pixel = init_y
+    jal  draw_pixel
+
+    # Gem 2 (middle) - Erase
+    move $a2, $t6       # Color = Black
+    move $a0, $t2       # x pixel = init_x
+    addi $a1, $t3, 1    # y pixel = init_y + 1
+    jal  draw_pixel
+
+    # Gem 3 (bottom) - Erase
+    move $a2, $t6       # Color = Black
+    move $a0, $t2       # x pixel = init_x
+    addi $a1, $t3, 2    # y pixel = init_y + 2
+    jal  draw_pixel
+    
+    lw $ra, 0 ( $sp )    # Pop $ra from the stack
+    addi $sp, $sp, 4     # Move the stack pointer back.
+    
+    jr $ra               # Return to the calling function
+
+##############################################################################################
+##                                  MILESTONE #3 Main Functions                             ##
+##############################################################################################
+
+# a) When a column moves into the left or right side wall, keep it in the same location.
+# b) If the column that the player is controlling lands on top of another column or the bottom of the playing area, do the following:
+#       • Leave that column in its current location and generate a new column at the top of the playing area for the player to control.
+#       • Remove any lines of three (or more) gems of the same colour from the playing area, dropping any unsupported gems in the process. If this results in another row of three gems of the same colour, repeat this step until no rows of three remain.
+#       • If any gems reach the top of the playing field, end the game.
+
+# IMPORTANT PASS-IN PARAMETERS:
+# $a0 => x-coordinate
+# $a1 => y-coordinate
+# $t0 => The bitmap address
+######################
+##  Pixel_Viewer    ##
+######################
+get_pixel:
+    addi $sp, $sp, -4
+    sw $t0, 0( $sp )
+    
+    lw $t0, ADDR_DSPL
+    sll $a0, $a0, 2             # Multiply by 4 to get x-offset
+    add $t1, $t0, $a0           # Add the x-offset to the address, and store this into $t1
+    
+    sll $a1, $a1, 7             # Multiply by 128 to get y-offset
+    add $t1, $t1, $a1           # Add the y-offset to the address, and put it into $t1
+    
+    lw $v0, 0 ( $t1 )           # Get the colour at $t1, and put in $v0
+    
+    lw $t0, 0( $sp )
+    addi $sp, $sp, 4
+    jr $ra                      # Return to the calling function
+
+##########################################
+##  Spawn New Column (After landing it) ##
+##########################################
+land_column_and_gen:
+    # Save $ra
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+    
+    jal draw_column
+    
+    jal clear_all_and_gravity
+    jal update_gravity_speed
+    
+    lw $t9, BLACK
+    # Check position (4, 1) - where top gem spawns
+    li $a0, 4
+    li $a1, 1
+    jal get_pixel
+    bne $v0, $t9, game_over         # if pixel is NOT black, game over
+    
+    # Check position (4, 2) - where middle gem spawns
+    li $a0, 4
+    li $a1, 2
+    jal get_pixel
+    bne $v0, $t9, game_over         # if pixel is NOT black, game over
+    
+    # Check position (4, 3) - where bottom gem spawns
+    li $a0, 4
+    li $a1, 3
+    jal get_pixel
+    bne $v0, $t9, game_over         # if pixel is NOT black, game over
+    
+    jal spawn_new_col
+
     
     lw $ra, 0( $sp )
     addi $sp, $sp, 4
     jr $ra
     
-################
-## Draw Board ##
-################
-draw_board:
+##################################
+##  NO MOVE (COLUMN COLLISION)  ##
+##################################
+no_move:
+    lw $ra, 0( $sp )
+    addi $sp, $sp, 4
+    jr $ra
+    
+##################
+##  Game Over   ##
+##################
+game_over:
+    j exit 
+    
+######################################################
+##                  CLEARING MATCHES                ##
+######################################################
+
+######################
+## VERTICAL MATCHES ##
+######################
+clear_ver_matches:
+    addi $sp, $sp, -24              # Move stack pointer to an empty location so that we can store 5 register values. 
+    sw $ra, 0( $sp )                # push $ra into the stack
+    sw $s0, 4( $sp )                # push $s0 (represents current row we are in) into stack
+    sw $s1, 8( $sp )                # push $s1 (represents current column being checked) into stack
+    sw $s2, 12( $sp )               # push the start column of the sequence of gems into stack
+    sw $s3, 16( $sp )               # counting the amount of sequences thus far
+    sw $s4, 20( $sp )               # keep track of the current colour
+
+clear_ver_col_loop:
+    li $t1, 6
+    beq $s1, $t1, clear_ver_done
+    
+    li $s0, 0                       # counter is 0
+    li $s2, 0                       # starting column sequence is 0 (because we haven't looked through yet)
+    li $s3, 0                       # 0 pixels in sequence so far
+    li $s4, 0                       # no colour yet
+    
+clear_ver_row_loop:
+    li $t1, 13
+    bge $s0, $t1, clear_ver_end_col
+    
+    # Get colour of pixel   (in top left corner => (1, 1) because of border)
+    addi $a0, $s1, 1
+    addi $a1, $s0, 1
+    jal get_pixel
+    
+    beq $v0, $t9, skip_black_ver 
+    
+    beq $s4, $zero, clear_ver_start_match 
+    beq $v0, $s4, clear_ver_continue_match 
+    
+    j clear_ver_check_matching 
+    
+clear_ver_start_match:
+    move $s4, $v0
+    move $s2, $s0
+    
+    li $s3, 1
+    
+    addi $s0, $s0, 1
+    j clear_ver_row_loop
+    
+clear_ver_continue_match:
+    addi $s3, $s3, 1
+    addi $s0, $s0, 1
+    
+    j clear_ver_row_loop
+    
+clear_ver_check_matching:
+    li $t1, 3
+    blt $s3, $t1, clear_ver_start_match_new 
+    
+    move $t3, $s2
+    add $t4, $s2, $s3
+    
+    jal increment_cleared_counter
+clear_ver_clearing:
+    beq $t3, $t4, clear_ver_start_match_new 
+    
+    addi $a0, $s1, 1
+    addi $a1, $t3, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t3, $t3, 1
+    j clear_ver_clearing
+    
+clear_ver_start_match_new:
+    move $s4, $v0
+    move $s2, $s0
+    li $s3, 1
+    addi $s0, $s0, 1
+    j clear_ver_row_loop
+
+skip_black_ver: 
+    li $t1, 3
+    blt $s3, $t1, clear_ver_reset
+    
+    move $t3, $s2
+    add $t4, $s2, $s3
+
+clear_black_paint_loop_ver:
+    beq $t3, $t4, clear_ver_reset
+    
+    addi $a0, $s1, 1
+    addi $a1, $t3, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t3, $t3, 1
+    j clear_black_paint_loop_ver
+    
+clear_ver_reset:
+    li $s4, 0
+    li $s3, 0
+    addi $s0, $s0, 1
+    j clear_ver_row_loop
+    
+clear_ver_end_col:
+    li $t1, 3
+    blt $s3, $t1, clear_ver_next_col
+    
+    move $t3, $s2
+    add $t4, $s2, $s3
+    
+    jal increment_cleared_counter
+    
+clear_ver_end_black_paint_loop:
+    beq $t3, $t4, clear_ver_next_col
+    
+    addi $a0, $s1, 1
+    addi $a1, $t3, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t3, $t3, 1
+    j clear_ver_end_black_paint_loop
+    
+clear_ver_next_col:
+    addi $s1, $s1, 1
+    j clear_ver_col_loop
+    
+clear_ver_done:
+    lw $s4, 20($sp)
+    lw $s3, 16($sp)
+    lw $s2, 12($sp)
+    lw $s1, 8($sp)
+    lw $s0, 4($sp)
+    lw $ra, 0($sp)
+    addi $sp, $sp, 24
+    jr $ra
+    
+########################
+## HORIZONTAL MATCHES ##
+########################
+clear_hor_matches:
+    addi $sp, $sp, -24              # Move stack pointer to an empty location so that we can store 5 register values. 
+    sw $ra, 0( $sp )                # push $ra into the stack
+    sw $s0, 4( $sp )                # push $s0 (represents current row we are in) into stack
+    sw $s1, 8( $sp )                # push $s1 (represents current column being checked) into stack
+    sw $s2, 12( $sp )               # push the start column of the sequence of gems into stack
+    sw $s3, 16( $sp )               # counting the amount of sequences thus far
+    sw $s4, 20( $sp )               # keep track of the current colour
+    
+    lw $t9, BLACK                   # $t9 holds value BLACK
+    li $s0, 0                       # row counter begins at 0
+    
+# THIS IS CONSIDERED NESTED LOOP
+clear_hor_row_loop:
+    li $t1, 13
+    beq $s0, $t1, clear_hor_done     # if we reach row 12 (first row is boundary(=0), we are finished
+    
+    li $s1, 0                       # counter is 0
+    li $s2, 0                       # starting column sequence is 0 (because we haven't looked through yet)
+    li $s3, 0                       # 0 pixels in sequence so far
+    li $s4, 0                       # no colour yet
+    
+clear_hor_col_loop:
+    li $t1, 6
+    bge $s1, $t1, clear_hor_end_row # if we reach col 6 (first col is boundary(=0)), we end the current row. 
+    
+    # Get colour of pixel   (in top left corner => (1, 1) because of border)
+    addi $a0, $s1, 1
+    addi $a1, $s0, 1
+    jal get_pixel
+    
+    # If we see black, we can skip
+    beq $v0, $t9, skip_black_hor
+    
+
+    beq $s4, $zero, clear_hor_start_match       # start the matching sequence of gems if we do not have a colour yet. 
+    beq $v0, $s4, clear_hor_continue_match      # if the current colour is the same as the pixel colour currently, we can continue with the matching sequence. 
+    
+    # If we find a different colour => check if this has a match
+    j clear_hor_check_matching
+    
+clear_hor_start_match:
+    move $s4, $v0               # the current colour viewed is the colour of the gem we are on.
+    move $s2, $s1               # match_start is the current column
+    
+    li $s3, 1                   # start the match counting
+    addi $s1, $s1, 1            # add 1 ro column counting (looking at next col)
+    
+    j clear_hor_col_loop        # return to the column inner loop
+    
+clear_hor_continue_match:
+    addi $s1, $s1, 1            # increment the column counter
+    addi $s3, $s3, 1            # increment the sequence counter
+    j clear_hor_col_loop
+
+clear_hor_check_matching:
+    li $t1, 3                    
+    blt $s3, $t1, clear_hor_start_match_new     # if the match sequence is less than 3, make a new sequence with the current colour. 
+    
+    move $t3, $s2                               # $t3 hold start column of the sequence
+    add $t4, $s2,  $s3                          # now $t4 is the end of the column sequence
+
+    jal increment_cleared_counter
+clear_hor_clearing:
+    beq $t3, $t4, clear_hor_start_match_new
+    
+    addi $a0, $t3, 1
+    addi $a1, $s0, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t3, $t3, 1                        # paint next pixel
+    j clear_hor_clearing
+
+clear_hor_start_match_new:
+    move $s4, $v0
+    move $s2, $s1
+    li $s3, 1
+    addi $s1, $s1, 1
+    j clear_hor_col_loop
+
+# Hitting a black pixel
+skip_black_hor:
+    li $t1, 3
+    blt $s3, $t1, clear_hor_reset           # reset sequence if black is hit
+    
+    move $t3, $s2
+    add $t4, $s2, $s3
+    
+clear_h_paint_black_loop:
+    beq $t3, $t4, clear_hor_reset
+    
+    addi $a0, $t3, 1
+    addi $a1, $s0, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t3, $t3, 1
+    j clear_h_paint_black_loop
+
+clear_hor_reset:
+    li $s4, 0           # reset color
+    li $s3, 0           # reset count
+    addi $s1, $s1, 1
+    j clear_hor_col_loop
+    
+# At the end of the row
+clear_hor_end_row:
+    li $t1, 3                           # load 3 into $t3
+    blt $s3, $t1, clear_hor_next_row    # if our sequence is < 3, go to clear_h_next_row
+                                        # if we are here, our sequence must be >= 3
+    move $t3, $s2
+    add $t4, $s2, $s3
+
+    jal increment_cleared_counter
+    
+clear_hor_end_paint_loop:
+    beq $t3, $t4, clear_hor_next_row
+    
+    addi $a0, $t3, 1
+    addi $a1, $s0, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t3, $t3, 1
+    j clear_hor_end_paint_loop
+    
+clear_hor_next_row:
+    addi $s0, $s0, 1                # NEXT ROW
+    j clear_hor_row_loop
+
+# RESTORE EVERYTHING
+clear_hor_done:
+    lw $s4, 20($sp)
+    lw $s3, 16($sp)
+    lw $s2, 12($sp)
+    lw $s1, 8($sp)
+    lw $s0, 4($sp)
+    lw $ra, 0($sp)
+    addi $sp, $sp, 24
+    jr $ra
+
+######################
+## DIAGONAL MATCHES ##
+######################
+#################################
+## DIAGONAL DOWN-RIGHT MATCHES ##
+#################################
+clear_diag_matches_right:
+    addi $sp, $sp, -24
+    sw $ra, 0($sp)
+    sw $s0, 4($sp)      # start row
+    sw $s1, 8($sp)      # start col  
+    sw $s2, 12($sp)     # current row in diagonal
+    sw $s3, 16($sp)     # current col in diagonal
+    sw $s4, 20($sp)     # current color
+    
+    lw $t9, BLACK
+    
+    # Scan all possible starting positions for down-right diagonals
+    li $s0, 0           # start row = 0
+diag_r_row_loop:
+    li $t0, 11          # max start row = 10 (need 2 more rows below)
+    bge $s0, $t0, diag_r_done
+    
+    li $s1, 0           # start col = 0
+diag_r_col_loop:
+    li $t0, 4           # max start col = 3 (need 2 more cols to right)
+    bge $s1, $t0, diag_r_next_row
+    
+    # Initialize sequence tracking for this diagonal
+    move $s2, $s0       # current row = start row
+    move $s3, $s1       # current col = start col
+    li $s4, 0           # current color = 0 (no sequence yet)
+    li $t5, 0           # sequence start row
+    li $t6, 0           # sequence start col  
+    li $t7, 0           # sequence length
+    
+diag_r_scan_loop:
+    # Check bounds
+    li $t0, 13
+    bge $s2, $t0, diag_r_check_sequence_end
+    li $t0, 6
+    bge $s3, $t0, diag_r_check_sequence_end
+    
+    # Get pixel at (current_col + 1, current_row + 1)
+    addi $a0, $s3, 1
+    addi $a1, $s2, 1
+    jal get_pixel
+    
+    # Check if pixel is black
+    beq $v0, $t9, diag_r_check_sequence
+    
+    # If no current sequence, start one
+    beq $s4, $zero, diag_r_start_sequence
+    
+    # If same color, continue sequence
+    beq $v0, $s4, diag_r_continue_sequence
+    
+    # Different color - check current sequence
+    j diag_r_check_sequence
+
+diag_r_start_sequence:
+    move $s4, $v0       # set current color
+    move $t5, $s2       # sequence start row
+    move $t6, $s3       # sequence start col
+    li $t7, 1           # sequence length = 1
+    j diag_r_next_pixel
+
+diag_r_continue_sequence:
+    addi $t7, $t7, 1    # increment sequence length
+    j diag_r_next_pixel
+
+diag_r_check_sequence:
+    li $t0, 3
+    blt $t7, $t0, diag_r_reset_sequence
+    
+    # Clear sequence of 3+ gems
+    li $t1, 0           # counter
+    
+    jal increment_cleared_counter
+diag_r_clear_loop:
+    beq $t1, $t7, diag_r_reset_sequence
+    
+    # Calculate position: start_row + offset, start_col + offset
+    add $t2, $t5, $t1   # row = start_row + offset
+    add $t3, $t6, $t1   # col = start_col + offset
+    
+    addi $a0, $t3, 1
+    addi $a1, $t2, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t1, $t1, 1
+    j diag_r_clear_loop
+    
+diag_r_reset_sequence:
+    # Reset sequence tracking
+    li $t7, 0
+    li $s4, 0
+    
+    # If current pixel is not black, start new sequence
+    addi $a0, $s3, 1
+    addi $a1, $s2, 1
+    jal get_pixel
+    beq $v0, $t9, diag_r_next_pixel
+    
+    move $s4, $v0
+    move $t5, $s2
+    move $t6, $s3
+    li $t7, 1
+
+diag_r_next_pixel:
+    # Move to next pixel in diagonal
+    addi $s2, $s2, 1
+    addi $s3, $s3, 1
+    
+    # Check if we're still in bounds for next iteration
+    li $t0, 13
+    blt $s2, $t0, diag_r_continue_bounds_check
+    j diag_r_check_sequence_end
+    
+diag_r_continue_bounds_check:
+    li $t0, 6
+    blt $s3, $t0, diag_r_scan_loop
+
+diag_r_check_sequence_end:
+    # Check sequence at end of diagonal
+    li $t0, 3
+    blt $t7, $t0, diag_r_next_start
+    
+    # Clear remaining sequence
+    li $t1, 0
+    jal increment_cleared_counter
+    
+diag_r_end_clear_loop:
+    beq $t1, $t7, diag_r_next_start
+    
+    add $t2, $t5, $t1
+    add $t3, $t6, $t1
+    
+    addi $a0, $t3, 1
+    addi $a1, $t2, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t1, $t1, 1
+    j diag_r_end_clear_loop
+
+diag_r_next_start:
+    addi $s1, $s1, 1
+    j diag_r_col_loop
+
+diag_r_next_row:
+    addi $s0, $s0, 1
+    j diag_r_row_loop
+
+diag_r_done:
+    lw $s4, 20($sp)
+    lw $s3, 16($sp)
+    lw $s2, 12($sp)
+    lw $s1, 8($sp)
+    lw $s0, 4($sp)
+    lw $ra, 0($sp)
+    addi $sp, $sp, 24
+    jr $ra
+
+################################
+## DIAGONAL DOWN-LEFT MATCHES ##
+################################
+clear_diag_matches_left:
+    addi $sp, $sp, -24
+    sw $ra, 0($sp)
+    sw $s0, 4($sp)      # start row
+    sw $s1, 8($sp)      # start col
+    sw $s2, 12($sp)     # current row in diagonal  
+    sw $s3, 16($sp)     # current col in diagonal
+    sw $s4, 20($sp)     # current color
+    
+    lw $t9, BLACK
+    
+    # Scan all possible starting positions for down-left diagonals
+    li $s0, 0           # start row = 0
+diag_l_row_loop:
+    li $t0, 11          # max start row = 10
+    bge $s0, $t0, diag_l_done
+    
+    li $s1, 2           # start col = 2 (need room to go left)
+diag_l_col_loop:
+    li $t0, 6           # max start col = 5
+    bge $s1, $t0, diag_l_next_row
+    
+    # Initialize sequence tracking for this diagonal
+    move $s2, $s0       # current row = start row
+    move $s3, $s1       # current col = start col
+    li $s4, 0           # current color = 0
+    li $t5, 0           # sequence start row
+    li $t6, 0           # sequence start col
+    li $t7, 0           # sequence length
+    
+diag_l_scan_loop:
+    # Check bounds
+    li $t0, 13
+    bge $s2, $t0, diag_l_check_sequence_end
+    bltz $s3, diag_l_check_sequence_end
+    
+    # Get pixel at (current_col + 1, current_row + 1)
+    addi $a0, $s3, 1
+    addi $a1, $s2, 1
+    jal get_pixel
+    
+    # Check if pixel is black
+    beq $v0, $t9, diag_l_check_sequence
+    
+    # If no current sequence, start one
+    beq $s4, $zero, diag_l_start_sequence
+    
+    # If same color, continue sequence
+    beq $v0, $s4, diag_l_continue_sequence
+    
+    # Different color - check current sequence
+    j diag_l_check_sequence
+
+diag_l_start_sequence:
+    move $s4, $v0       # set current color
+    move $t5, $s2       # sequence start row
+    move $t6, $s3       # sequence start col
+    li $t7, 1           # sequence length = 1
+    j diag_l_next_pixel
+
+diag_l_continue_sequence:
+    addi $t7, $t7, 1    # increment sequence length
+    j diag_l_next_pixel
+
+diag_l_check_sequence:
+    li $t0, 3
+    blt $t7, $t0, diag_l_reset_sequence
+    
+    # Clear sequence of 3+ gems
+    li $t1, 0           # counter
+    jal increment_cleared_counter
+diag_l_clear_loop:
+    beq $t1, $t7, diag_l_reset_sequence
+    
+    # Calculate position: start_row + offset, start_col - offset
+    add $t2, $t5, $t1   # row = start_row + offset
+    sub $t3, $t6, $t1   # col = start_col - offset
+    
+    addi $a0, $t3, 1
+    addi $a1, $t2, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t1, $t1, 1
+    j diag_l_clear_loop
+
+diag_l_reset_sequence:
+    # Reset sequence tracking
+    li $t7, 0
+    li $s4, 0
+    
+    # If current pixel is not black, start new sequence
+    addi $a0, $s3, 1
+    addi $a1, $s2, 1
+    jal get_pixel
+    beq $v0, $t9, diag_l_next_pixel
+    
+    move $s4, $v0
+    move $t5, $s2
+    move $t6, $s3
+    li $t7, 1
+
+diag_l_next_pixel:
+    # Move to next pixel in diagonal (down-left)
+    addi $s2, $s2, 1
+    addi $s3, $s3, -1
+    
+    # Check if we're still in bounds for next iteration
+    li $t0, 13
+    blt $s2, $t0, diag_l_continue_bounds_check
+    j diag_l_check_sequence_end
+    
+diag_l_continue_bounds_check:
+    bgez $s3, diag_l_scan_loop
+
+diag_l_check_sequence_end:
+    # Check sequence at end of diagonal
+    li $t0, 3
+    blt $t7, $t0, diag_l_next_start
+    
+    # Clear remaining sequence
+    li $t1, 0
+    jal increment_cleared_counter
+diag_l_end_clear_loop:
+    beq $t1, $t7, diag_l_next_start
+    
+    add $t2, $t5, $t1
+    sub $t3, $t6, $t1
+    
+    addi $a0, $t3, 1
+    addi $a1, $t2, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    addi $t1, $t1, 1
+    j diag_l_end_clear_loop
+
+diag_l_next_start:
+    addi $s1, $s1, 1
+    j diag_l_col_loop
+
+diag_l_next_row:
+    addi $s0, $s0, 1
+    j diag_l_row_loop
+
+diag_l_done:
+    lw $s4, 20($sp)
+    lw $s3, 16($sp)
+    lw $s2, 12($sp)
+    lw $s1, 8($sp)
+    lw $s0, 4($sp)
+    lw $ra, 0($sp)
+    addi $sp, $sp, 24
+    jr $ra
+
+#####################
+##  Apply Gravity  ##       || This is gravity for unsuported blocks ||
+#####################
+apply_all_grav:
+    addi $sp, $sp, -8
+    sw $ra, 0( $sp )
+    sw $s0, 4( $sp )
+    
+    li $s0, 0               # We are NOT done
+    
+all_grav_loop:
+    jal apply_once_grav 
+    
+    beqz $v0, all_grav_done
+    
+    li $s0, 1               # We are DONE
+    
+    j all_grav_loop
+    
+all_grav_done:
+    move $v0, $s0
+    lw $s0, 4( $sp )
+    lw $ra, 0( $sp )
+    addi $sp, $sp, 8
+    jr $ra
+    
+# One down at a time
+apply_once_grav:
+    addi $sp, $sp, -20
+    sw $ra, 0($sp)
+    sw $s0, 4($sp)      # count the column
+    sw $s1, 8($sp)      # count the row
+    sw $s2, 12($sp)     # did we move
+    sw $s3, 16($sp)     # pixel color
+    
+    lw $t9, BLACK
+    li $s2, 0           # set to not moved
+    
+    # Process each column from bottom to top
+    li $s0, 0           # column = 0
+
+grav_once_col_loop:
+    li $t1, 6
+    beq $s0, $t1, grav_once_done
+    
+    li $s1, 11          
+    
+grav_once_row_loop:
+    bltz $s1, grav_once_next_col
+    
+    # Get pixel at (column + 1, row + 1)
+    addi $a0, $s0, 1
+    addi $a1, $s1, 1
+    jal get_pixel
+    move $s3, $v0       # hold the color
+    
+    # Skip if black
+    beq $s3, $t9, grav_once_skip
+    
+    # Check if pixel below is black
+    addi $a0, $s0, 1
+    addi $a1, $s1, 2
+    jal get_pixel
+    
+    # If the pixel is not black, you cannot 'fall down'
+    bne $v0, $t9, grav_once_skip
+    
+    # Move pixel down one step
+    
+    # Clear current position
+    addi $a0, $s0, 1
+    addi $a1, $s1, 1
+    lw $a2, BLACK
+    jal draw_pixel
+    
+    # The draw it down one
+    addi $a0, $s0, 1
+    addi $a1, $s1, 2
+    move $a2, $s3
+    jal draw_pixel
+    
+    li $s2, 1           # DID move
+    
+grav_once_skip:
+    addi $s1, $s1, -1               # move up one row
+    j grav_once_row_loop
+    
+grav_once_next_col:
+    addi $s0, $s0, 1                # move to next column
+    j grav_once_col_loop
+    
+grav_once_done:
+    move $v0, $s2       # return moved flag
+    lw $s3, 16($sp)
+    lw $s2, 12($sp)
+    lw $s1, 8($sp)
+    lw $s0, 4($sp)
+    lw $ra, 0($sp)
+    addi $sp, $sp, 20           # restore everything on stack
+    jr $ra
+    
+#############################
+## TIE EVERYTHING TOGETHER ##
+#############################
+clear_all_and_gravity:
+    addi $sp, $sp, -4
+    sw $ra, 0( $sp ) 
+
+loop_gravity:
+    jal apply_all_grav
+    # CLEAR MATCHES
+    jal clear_hor_matches
+    jal clear_ver_matches
+    jal clear_diag_matches_right
+    jal clear_diag_matches_left
+
+    # Small delay
+    li $v0, 32
+    li $a0, 512
+    syscall
+    
+    jal apply_all_grav
+    
+    bnez $v0, loop_gravity
+    
+    jal clear_hor_matches
+    jal clear_ver_matches
+    jal clear_diag_matches_right
+    jal clear_diag_matches_left
+    
+    lw $ra, 0( $sp )
+    addi $sp, $sp, 4
+    jr $ra
+    
+##############################################################################
+##                      Milestone 4 (Game Features)                         ##
+##############################################################################
+#   1) Implement Gravity [ x ] 
+#   2) Implement increasing gravity (Gradually over time/as number of rows gets filled).[ x ]
+#   3) Level Selection Screen (Easy/Medium/Hard) before starting game. [ x ]
+#   4) 'P' for paused (pressing a second time will resume game). [ x ]
+#   5) Preview next column. [ x ]
+
+##############################################################################
+# Auto move down (similar to move_down but for automatic falling)           ##
+##############################################################################
+auto_move_down:
     addi $sp, $sp, -4
     sw $ra, 0($sp)
     
-    la $t0, GAME_BOARD
-    lw $t1, ADDR_DSPL
-    li $t2, 0               # x counter
-    li $t3, 0               # y counter
+    lw $t9, BLACK
+    lw $t0, ADDR_DSPL           # Load display address
+    lw $t1, init_x
+    lw $t2, init_y
     
-board_draw_loop_y:
-    li $t2, 0
-board_draw_loop_x:
-    # Calculate board index
-    li $t4, 24              # 6 columns * 4 bytes = 24 bytes per row
-    mul $t5, $t3, $t4       # y * 24
-    sll $t6, $t2, 2         # x * 4
-    add $t7, $t0, $t5
-    add $t7, $t7, $t6
-    lw $t8, 0($t7)          # Get gem color index
-    
-    # If empty, skip drawing
-    beq $t8, 0, skip_draw
-    
-    # Convert to actual color
-    la $t9, GEM_COLOURS
-    sll $s0, $t8, 2
-    add $s1, $t9, $s0
-    lw $s2, 0($s1)
-    
-    # Calculate display position (adjust for border)
-    addi $s3, $t2, 1        # x + 1 for border
-    addi $s4, $t3, 1        # y + 1 for border
-    
-    sll $s5, $s3, 2         # x * 4
-    add $s6, $t1, $s5
-    sll $s5, $s4, 7         # y * 128
-    add $s6, $s6, $s5
-    
-    sw $s2, 0($s6)
-
-skip_draw:
-    # Next x
-    addi $t2, $t2, 1
-    li $t4, 6
-    blt $t2, $t4, board_draw_loop_x
-    
-    # Next y
-    addi $t3, $t3, 1
+    # Check if we're at the bottom boundary
+    addi $t3, $t2, 2            # Bottom gem position
     li $t4, 13
-    blt $t3, $t4, board_draw_loop_y
+    bge $t3, $t4, auto_land_column
+    
+    # Check pixel below bottom gem
+    move $a0, $t1
+    addi $a1, $t2, 3            # y+3 (one below bottom gem)
+    jal get_pixel
+    
+    bne $v0, $t9, auto_land_column
+    
+    # If it's black, move down
+    addi $t2, $t2, 1
+    sw $t2, init_y
+    
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr $ra
+
+auto_land_column:  
+    # Reset auto-fall counter when landing
+    sw $zero, AUTO_FALL_COUNTER
+    
+    # Jump to regular landing routine
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    j land_column_and_gen
+
+######################################################
+## INCREMENT CLEARED MATCH COUNTER
+######################################################
+increment_cleared_counter:
+    lw  $t0, CLEARED_R_C_D
+    addi $t0, $t0, 1
+    sw  $t0, CLEARED_R_C_D
+    jr  $ra
+
+##################################################################
+## UPDATE GRAVITY SPEED BASED ON CLEARED ROWS/COLUMNS/DIAGONALS ##
+##################################################################
+update_gravity_speed:
+    # Get current clear count
+    lw  $t0, CLEARED_R_C_D
+
+    # How many "levels" so far? (Every 5 clears = 1)
+    div $t0, $t0, 2       # t0 = level number (0,1,2,...)
+
+    # Compute new speed = 60 - (level * 5)
+    li  $t1, 50
+    mul $t2, $t0, $t1     # t2 = level * 5
+    li  $t1, 60           # starting speed
+    sub $t3, $t1, $t2     # t3 = new speed
+
+    # Minimum allowed speed = 10 (fast but playable)
+    li  $t4, 10
+    blt $t3, $t4, max_grav
+
+    sw  $t3, AUTO_FALL_SPEED
+    jr  $ra
+
+max_grav:
+    sw  $t4, AUTO_FALL_SPEED
+    jr  $ra
+
+####################
+## Draw Rectangle ##        || Adapted from class ||
+####################
+# a0 = X start
+# a1 = Y start
+# a2 = width
+# a3 = height
+draw_rect:
+# no registers to initialize (use $a3 as the loop variable)
+    rect_loop_start:
+        beq $a3, $zero, rect_loop_end   # test if the stopping condition has been satisfied
+        addi $sp, $sp, -4               # move the stack pointer to an empty location
+        sw $ra, 0($sp)                  # push $ra onto the stack
+        addi $sp, $sp, -4               # move the stack pointer to an empty location
+        sw $a0, 0($sp)                  # push $a0 onto the stack
+        addi $sp, $sp, -4               # move the stack pointer to an empty location
+        sw $a1, 0($sp)                  # push $a1 onto the stack
+        addi $sp, $sp, -4               # move the stack pointer to an empty location
+        sw $a2, 0($sp)                  # push $a2 onto the stack
+        
+        jal draw_hor_line               # call the draw_line function.
+
+        lw $a2, 0($sp)                  # pop $a2 from the stack
+        addi $sp, $sp, 4                # move the stack pointer to the top stack element
+        lw $a1, 0($sp)                  # pop $a1 from the stack
+        addi $sp, $sp, 4                # move the stack pointer to the top stack element
+        lw $a0, 0($sp)                  # pop $a0 from the stack
+        addi $sp, $sp, 4                # move the stack pointer to the top stack element
+        lw $ra, 0($sp)                  # pop $ra from the stack
+        addi $sp, $sp, 4                # move the stack pointer to the top stack element
+        addi $a1, $a1, 1                # move the Y coordinate down one row in the bitmap
+        addi $a3, $a3, -1               # decrement loop variable $a3 by 1
+        j rect_loop_start               # jump to the top of the loop.
+        
+    rect_loop_end:
+        jr $ra                          # return to the calling program.
+
+############################
+##  Mode Selection Screen ##
+############################
+mode_select_screen:
+    # Save return address!
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+
+    # Draw background box
+    addi $a0, $zero, 0      
+    addi $a1, $zero, 0      
+    addi $a2, $zero, 16     
+    addi $a3, $zero, 16     
+    jal draw_rect           
+    
+    #######
+    ## E ##
+    #######
+    lw $a2, GREEN   # color
+    li $a0, 3
+    li $a1, 1
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 2
+    li $a1, 1
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 1
+    li $a1, 1
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 1
+    li $a1, 2
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 1
+    li $a1, 3
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 2
+    li $a1, 3
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 1
+    li $a1, 4
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 1
+    li $a1, 5
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 2
+    li $a1, 5
+    jal draw_pixel
+    lw $a2, GREEN   # color
+    li $a0, 3
+    li $a1, 5
+    jal draw_pixel
+    #######
+    ## M ##
+    #######
+    lw $a2, ORANGE   # color
+    li $a0, 6
+    li $a1, 6
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 6
+    li $a1, 7
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 6
+    li $a1, 8
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 6
+    li $a1, 9
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 6
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 6
+    li $a1, 7
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 10
+    li $a1, 6
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 10
+    li $a1, 7
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 10
+    li $a1, 8
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 10
+    li $a1, 9
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 10
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 8
+    li $a1, 8
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 7
+    li $a1, 7
+    jal draw_pixel
+    lw $a2, ORANGE   # color
+    li $a0, 9
+    li $a1, 7
+    jal draw_pixel
+    #######
+    ## H ##
+    #######
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 13
+    li $a1, 12
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 12
+    li $a1, 14
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 12
+    li $a1, 13
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 12
+    li $a1, 12
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 12
+    li $a1, 11
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 12
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 14
+    li $a1, 10
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 14
+    li $a1, 11
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 14
+    li $a1, 12
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 14
+    li $a1, 13
+    jal draw_pixel
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 14
+    li $a1, 14
+    jal draw_pixel
+    
+mode_select_poll:
+    # Read keyboard
+    li   $v0, 32
+    li   $a0, 1
+    syscall
+
+    lw   $t0, ADDR_KBRD
+    lw   $t1, 0($t0)
+    beq  $t1, $zero, mode_select_poll
+
+    lw   $t2, 4($t0)
+
+    # Check keys
+    beq  $t2, 0x65, mode_easy     # e
+    beq  $t2, 0x6D, mode_med      # m
+    beq  $t2, 0x68, mode_hard     # h
+
+    j mode_select_poll
+
+mode_easy:
+    li $t3, 100
+    sw $t3, AUTO_FALL_SPEED
+    j mode_select_done
+
+mode_med:
+    li $t3, 60
+    sw $t3, AUTO_FALL_SPEED
+    j mode_select_done
+
+mode_hard:
+    li $t3, 30
+    sw $t3, AUTO_FALL_SPEED
+    j mode_select_done
+
+mode_select_done:
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr $ra
+
+###########################
+## Responding to P input ##
+###########################
+respond_to_P:
+    # Draw pause screen
+    jal pause_screen
+
+paused_wait:
+    # Poll keyboard
+    li $v0, 32
+    li $a0, 1
+    syscall
+
+    lw $t0, ADDR_KBRD
+    lw $t1, 0($t0)
+    beq $t1, $zero, paused_wait     # no key → keep waiting
+
+    lw $t2, 4($t0)
+    bne $t2, 0x70, paused_wait      # only resume on 'p'
+    
+    lw $t1, BLACK
+    addi $a0, $zero, 0      # set X coordinate to 0
+    addi $a1, $zero, 16      # set Y coordinate to 0
+    addi $a2, $zero, 16     # set rectangle width to 20
+    addi $a3, $zero, 16     # set rectangle height to 20
+    jal draw_rect           # call the rectangle drawing code.
+    
+    j keyboard_input_done
+
+##################
+## Pause Screen ##
+##################
+pause_screen:
+    addi $sp, $sp, -4
+    sw $ra, 0($sp)
+    
+    lw $t1, GREY
+    addi $a0, $zero, 0      # set X coordinate to 0
+    addi $a1, $zero, 16      # set Y coordinate to 0
+    addi $a2, $zero, 16     # set rectangle width to 20
+    addi $a3, $zero, 16     # set rectangle height to 20
+    jal draw_rect           # call the rectangle drawing code.
+    
+    #######
+    ## P ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 2
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 18
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 20
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 21
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 2
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 18
+    jal draw_pixel
+    
+    #######
+    ## A ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 6
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 18
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 20
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 21
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 18
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 20
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 21
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 6
+    li $a1, 19
+    jal draw_pixel
+    
+    #######
+    ## U ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 18
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 20
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 21
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 10
+    li $a1, 21
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 21
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 20
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 18
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 17
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 6
+    li $a1, 19
+    jal draw_pixel
+    
+    ##########
+    ## DASH ##
+    ##########
+    lw $a2, BLUE   # color
+    li $a0, 13
+    li $a1, 19
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 14
+    li $a1, 19
+    jal draw_pixel
+    #######
+    ## S ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 2
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 24
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 2
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 26
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 3
+    li $a1, 27
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 2
+    li $a1, 27
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 1
+    li $a1, 27
+    jal draw_pixel
+    #######
+    ## E ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 6
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 24
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 6
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 26
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 5
+    li $a1, 27
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 6
+    li $a1, 27
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 7
+    li $a1, 27
+    jal draw_pixel
+    #######
+    ## D ##
+    #######
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 10
+    li $a1, 23
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 24
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 11
+    li $a1, 26
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 10
+    li $a1, 27
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 27
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 26
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 25
+    jal draw_pixel
+    lw $a2, BLUE   # color
+    li $a0, 9
+    li $a1, 24
+    jal draw_pixel
     
     lw $ra, 0($sp)
     addi $sp, $sp, 4
     jr $ra
     
-##########################
-## Check for All Matches ##
-##########################
-check_all_matches:
-    addi $sp, $sp, -12
-    sw $ra, 8($sp)
-    sw $s0, 4($sp)      # iteration counter
-    sw $s1, 0($sp)      # matches found flag
-    
-    li $s0, 0           # iteration counter
-    li $s1, 0           # matches found
-    
-cascade_match_loop:
-    # Initialize matched marks to 0
-    jal init_matched_marks
-    
-    # Check for matches in all directions
-    jal check_horizontal_matches
-    jal check_vertical_matches  
-    jal check_diagonal_matches
-    
-    # Check if we found any matches
-    jal any_matches_found
-    move $s1, $v0
-    beq $s1, 0, cascade_matches_done
-    
-    # If matches found, clear them and apply gravity
-    jal clear_marked_gems
-    jal apply_gravity
-    
-    # Redraw the board to show changes
-    jal draw_board
-    
-    # Small delay to see the cascade
+#########################
+## Preview Next Column ##
+#########################
+##################################################
+## Generate NEXT column colours (for preview)   ##          || ADAPTED FROM Generate_Column_Colours ||
+##################################################
+Generate_Next_Col:
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+
+    la $t9, NEXT_GEM
+    la $t8, GEM_COLOURS
+
+    # TOP
+    jal rand_num_gen_6
+    sll $t7, $a0, 2
+    add $t7, $t8, $t7
+    lw $t6, 0($t7)
+    sw $t6, 0($t9)
+
+    # MID
+    jal rand_num_gen_6
+    sll $t7, $a0, 2
+    add $t7, $t8, $t7
+    lw $t6, 0($t7)
+    sw $t6, 4($t9)
+
+    # BOT
+    jal rand_num_gen_6
+    sll $t7, $a0, 2
+    add $t7, $t8, $t7
+    lw $t6, 0($t7)
+    sw $t6, 8($t9)
+
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr  $ra
+
+##################################################
+## Draw NEXT column preview                     ##
+##################################################
+draw_next_preview:
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+
+    la $t1, NEXT_GEM     # pointer to next gem colours
+
+    # Coordinates for preview (fixed)
+    li $t2, 10           # X column for preview
+    li $t3, 2            # Y start for preview
+
+    #### TOP GEM ####
+    lw $a2, 0($t1)
+    move $a0, $t2
+    move $a1, $t3
+    jal draw_pixel
+
+    #### MID GEM ####
+    lw $a2, 4($t1)
+    move $a0, $t2
+    addi $a1, $t3, 1
+    jal draw_pixel
+
+    #### BOT GEM ####
+    lw $a2, 8($t1)
+    move $a0, $t2
+    addi $a1, $t3, 2
+    jal draw_pixel
+
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr  $ra
+
+##################################################
+## Spawn new CURR_GEMS using NEXT_GEM           ##
+##################################################
+spawn_new_col:
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+
+    # Move NEXT → CURR
+    la $t0, CURR_GEMS
+    la $t1, NEXT_GEM
+
+    lw $t2, 0($t1)
+    sw $t2, 0($t0)
+    lw $t2, 4($t1)
+    sw $t2, 4($t0)
+    lw $t2, 8($t1)
+    sw $t2, 8($t0)
+
+    # Generate NEW NEXT column
+    jal Generate_Next_Col
+
+    # Draw preview
+    jal draw_next_preview
+
+    # Reset spawn coordinates
+    li $t3, 4
+    li $t4, 1
+    sw $t3, init_x
+    sw $t4, init_y
+
+    # Draw the new current column
+    jal draw_column
+ 
+    # Reset save flag (allow saving again)
+    li $t5, 0
+    sw $t5, SAVED_USED
+
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr $ra
+
+##############################################################################
+##                  Milestone 5 (More Game Features)                        ##
+##############################################################################
+#   1) Game over w/ Retry Button [ x ]
+#   2) Save Column [ x ]
+#   3) Preview Drop [ x ]
+
+##########################################
+## Responding to H input (Save/Hold)    ##
+##########################################
+respond_to_H:
+    # Check if save was already used this turn
+    lw $t0, SAVED_USED
+    bne $t0, $zero, keyboard_input_done
+
+    # Mark save used
+    li $t0, 1
+    sw $t0, SAVED_USED
+
+    # Check if a saved gem exists yet
+    la $t1, SAVED_GEM
+    lw $t2, 0($t1)
+    beq $t2, $zero, save_new_column
+
+swap_with_saved:
+    # Swap CURR_GEMS <=> SAVED_GEM
+    la $t3, CURR_GEMS
+    la $t4, SAVED_GEM
+
+    lw $t5, 0($t3)
+    lw $t6, 0($t4)
+    sw $t6, 0($t3)
+    sw $t5, 0($t4)
+
+    lw $t5, 4($t3)
+    lw $t6, 4($t4)
+    sw $t6, 4($t3)
+    sw $t5, 4($t4)
+
+    lw $t5, 8($t3)
+    lw $t6, 8($t4)
+    sw $t6, 8($t3)
+    sw $t5, 8($t4)
+
+    # clear screen where column is
+    jal clear_column
+    jal draw_column
+
+    # redraw preview of saved
+    jal draw_saved_preview
+
+    j keyboard_input_done
+
+save_new_column:
+    # Store current column into SAVED_GEM
+    la $t3, CURR_GEMS
+    la $t4, SAVED_GEM
+    lw $t5, 0($t3)
+    lw $t6, 4($t3)
+    lw $t7, 8($t3)
+    sw $t5, 0($t4)
+    sw $t6, 4($t4)
+    sw $t7, 8($t4)
+
+    # Clear current column and spawn new one
+    jal clear_column
+    jal spawn_new_col
+    jal draw_saved_preview
+
+    j keyboard_input_done
+
+#######################
+## DRAW SAVED COLUMN ##
+#######################
+draw_saved_preview:
+    addi $sp, $sp, -4
+    sw $ra, 0($sp)
+
+    la $t1, SAVED_GEM    
+
+    # If empty (no saved gem yet), do nothing
+    lw $t2, 0($t1)
+    beq $t2, $zero, saved_prev_done
+
+    # Preview location:
+    li $t2, 10          # X
+    li $t3, 10          # Y
+
+    # TOP
+    lw $a2, 0($t1)
+    move $a0, $t2
+    move $a1, $t3
+    jal draw_pixel
+
+    # MIDDLE
+    lw $a2, 4($t1)
+    move $a0, $t2
+    addi $a1, $t3, 1
+    jal draw_pixel
+
+    # BOTTOM
+    lw $a2, 8($t1)
+    move $a0, $t2
+    addi $a1, $t3, 2
+    jal draw_pixel
+
+saved_prev_done:
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
+    jr $ra
+
+################################
+##  Game Over w/ Retry Button ##
+################################
+exit:
+    # Draw the Game Over Screen
+    jal game_over_screen
+
+wait_restart:
+    # Poll keyboard until a key is pressed
     li $v0, 32
-    li $a0, 200
+    li $a0, 1
     syscall
+
+    lw $t0, ADDR_KBRD
+    lw $t1, 0($t0)
+    beq $t1, $zero, wait_restart
+
+    lw $t2, 4($t0)
+    beq $t2, 0x72, restart_game    # 'r'
+
+    j wait_restart                 # Any other key → keep waiting
+
+restart_game:
+    lw $t1, BLACK
+    li $a0, 0
+    li $a1, 0
+    li $a2, 32
+    li $a3, 32
+    jal draw_rect
+    j main     # FULL RESTART OF GAME
+
+#######################
+## GAMER_OVER Screen ##
+#######################
+game_over_screen:
+    addi $sp, $sp, -4
+    sw   $ra, 0($sp)
+
+    # Draw a black background
+    lw $t1, GREY
+    li $a0, 0
+    li $a1, 0
+    li $a2, 20
+    li $a3, 20
+    jal draw_rect
     
-    # Check iteration limit
-    addi $s0, $s0, 1
-    li $t0, 20
-    bge $s0, $t0, cascade_matches_done
+    #######
+    ## D ##
+    #######
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 1
+    li $a1, 1
+    jal draw_pixel
     
-    j cascade_match_loop
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 1
+    li $a1, 2
+    jal draw_pixel
     
-cascade_matches_done:
-    lw $s1, 0($sp)
-    lw $s0, 4($sp)
-    lw $ra, 8($sp)
-    addi $sp, $sp, 12
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 1
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 1
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 1
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 2
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 3
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 3
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 3
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 2
+    li $a1, 5
+    jal draw_pixel
+    
+    #######
+    ## O ##
+    #######
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 5
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 5
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 5
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 5
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 5
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 5
+    jal draw_pixel
+    #######
+    ## N ##
+    #######
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 9
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 9
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 9
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 9
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 9
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 10
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 11
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 12
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 13
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 13
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 13
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 13
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 13
+    li $a1, 1
+    jal draw_pixel
+    
+    #######
+    ## E ##
+    #######
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 15
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 15
+    li $a1, 2
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 15
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 15
+    li $a1, 4
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 15
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 16
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 17
+    li $a1, 5
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 16
+    li $a1, 3
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 16
+    li $a1, 1
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 17
+    li $a1, 1
+    jal draw_pixel
+    
+    #######
+    ## R ##
+    #######
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 10
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 10
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 8
+    li $a1, 10
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 8
+    li $a1, 11
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 8
+    li $a1, 12
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 12
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 12
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 11
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 13
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 6
+    li $a1, 14
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 7
+    li $a1, 13
+    jal draw_pixel
+    
+    lw $a2, BRIGHT_RED   # color
+    li $a0, 8
+    li $a1, 14
+    jal draw_pixel
+    
+    lw $ra, 0($sp)
+    addi $sp, $sp, 4
     jr $ra
 
-########################
-## Init Matched Marks ##
-########################
-init_matched_marks:
-    la $t0, MATCHED_MARKS
-    li $t1, 0
-    li $t2, 78          # 6x13 = 78 cells
-    
-init_marks_loop:
-    beq $t1, $t2, init_marks_done
-    sw $zero, 0($t0)
-    addi $t0, $t0, 4
-    addi $t1, $t1, 1
-    j init_marks_loop
-    
-init_marks_done:
-    jr $ra
-
-############################
-## Check Horizontal Matches ##
-############################
-check_horizontal_matches:
-    addi $sp, $sp, -16
-    sw $ra, 12($sp)
-    sw $s0, 8($sp)      # y counter
-    sw $s1, 4($sp)      # x counter
-    sw $s2, 0($sp)      # temp
-    
-    li $s0, 0           # y = 0
-    
-horizontal_y_loop:
-    li $s1, 0           # x = 0
-    
-horizontal_x_loop:
-    # Check if we have room for 3 gems
-    li $t0, 4
-    bgt $s1, $t0, horizontal_next_y  # if x > 4, next row
-    
-    # Get current gem
-    move $a0, $s1
-    move $a1, $s0
-    jal get_board_value
-    move $t1, $v0       # current gem
-    
-    # Skip if empty
-    beq $t1, 0, horizontal_next_x
-    
-    # Check next two positions
-    addi $a0, $s1, 1
-    move $a1, $s0
-    jal get_board_value
-    move $t2, $v0       # next gem
-    
-    addi $a0, $s1, 2
-    move $a1, $s0
-    jal get_board_value
-    move $t3, $v0       # gem after next
-    
-    # Check if all three match
-    bne $t1, $t2, horizontal_next_x
-    bne $t1, $t3, horizontal_next_x
-    
-    # Found a match! Mark all three
-    move $a0, $s1
-    move $a1, $s0
-    jal mark_gem_for_clearing
-    
-    addi $a0, $s1, 1
-    move $a1, $s0
-    jal mark_gem_for_clearing
-    
-    addi $a0, $s1, 2
-    move $a1, $s0
-    jal mark_gem_for_clearing
-    
-horizontal_next_x:
-    addi $s1, $s1, 1
-    j horizontal_x_loop
-    
-horizontal_next_y:
-    addi $s0, $s0, 1
-    li $t0, 13
-    blt $s0, $t0, horizontal_y_loop
-    
-    lw $s2, 0($sp)
-    lw $s1, 4($sp)
-    lw $s0, 8($sp)
-    lw $ra, 12($sp)
-    addi $sp, $sp, 16
-    jr $ra
-
-##########################
-## Check Vertical Matches ##
-##########################
-check_vertical_matches:
-    addi $sp, $sp, -16
-    sw $ra, 12($sp)
-    sw $s0, 8($sp)      # x counter
-    sw $s1, 4($sp)      # y counter
-    sw $s2, 0($sp)      # temp
-    
-    li $s0, 0           # x = 0
-    
-vertical_x_loop:
-    li $s1, 0           # y = 0
-    
-vertical_y_loop:
-    # Check if we have room for 3 gems
-    li $t0, 11
-    bgt $s1, $t0, vertical_next_x  # if y > 11, next column
-    
-    # Get current gem
-    move $a0, $s0
-    move $a1, $s1
-    jal get_board_value
-    move $t1, $v0       # current gem
-    
-    # Skip if empty
-    beq $t1, 0, vertical_next_y
-    
-    # Check next two positions
-    move $a0, $s0
-    addi $a1, $s1, 1
-    jal get_board_value
-    move $t2, $v0       # gem below
-    
-    move $a0, $s0
-    addi $a1, $s1, 2
-    jal get_board_value
-    move $t3, $v0       # gem 2 below
-    
-    # Check if all three match
-    bne $t1, $t2, vertical_next_y
-    bne $t1, $t3, vertical_next_y
-    
-    # Found a match! Mark all three
-    move $a0, $s0
-    move $a1, $s1
-    jal mark_gem_for_clearing
-    
-    move $a0, $s0
-    addi $a1, $s1, 1
-    jal mark_gem_for_clearing
-    
-    move $a0, $s0
-    addi $a1, $s1, 2
-    jal mark_gem_for_clearing
-    
-vertical_next_y:
-    addi $s1, $s1, 1
-    j vertical_y_loop
-    
-vertical_next_x:
-    addi $s0, $s0, 1
-    li $t0, 6
-    blt $s0, $t0, vertical_x_loop
-    
-    lw $s2, 0($sp)
-    lw $s1, 4($sp)
-    lw $s0, 8($sp)
-    lw $ra, 12($sp)
-    addi $sp, $sp, 16
-    jr $ra
-
-####################
-## Mark Gem for Clearing ##
-####################
-mark_gem_for_clearing:
-    # Input: $a0 = x, $a1 = y
-    la $t0, MATCHED_MARKS
-    li $t1, 24              # 6 columns * 4 bytes = 24 bytes per row
-    mul $t2, $a1, $t1       # y * 24
-    sll $t3, $a0, 2         # x * 4
-    add $t0, $t0, $t2
-    add $t0, $t0, $t3
-    li $t1, 1
-    sw $t1, 0($t0)          # Mark as 1 (to be cleared)
-    jr $ra
-
-######################
-## Clear Marked Gems ##
-######################
-clear_marked_gems:
-    addi $sp, $sp, -20
-    sw $ra, 16($sp)
-    sw $s0, 12($sp)      # x counter
-    sw $s1, 8($sp)       # y counter  
-    sw $s2, 4($sp)       # board address
-    sw $s3, 0($sp)       # marks address
-    
-    la $s2, GAME_BOARD
-    la $s3, MATCHED_MARKS
-    li $s0, 0           # x = 0
-    
-clear_marked_x_loop:
-    li $s1, 0           # y = 0
-    
-clear_marked_y_loop:
-    # Calculate addresses for both board and marks
-    li $t0, 24              # row stride
-    mul $t1, $s1, $t0       # y * 24
-    sll $t2, $s0, 2         # x * 4
-    add $t3, $s2, $t1       # board base + y offset
-    add $t4, $s3, $t1       # marks base + y offset
-    add $t3, $t3, $t2       # board cell address
-    add $t4, $t4, $t2       # marks cell address
-    
-    # Check if this gem is marked for clearing
-    lw $t5, 0($t4)          # get mark value
-    beq $t5, 0, clear_marked_next
-    
-    # Clear the gem from the board (set to 0 = empty)
-    sw $zero, 0($t3)
-    
-clear_marked_next:
-    addi $s1, $s1, 1
-    li $t0, 13
-    blt $s1, $t0, clear_marked_y_loop
-    
-    addi $s0, $s0, 1
-    li $t0, 6
-    blt $s0, $t0, clear_marked_x_loop
-    
-    lw $s3, 0($sp)
-    lw $s2, 4($sp)
-    lw $s1, 8($sp)
-    lw $s0, 12($sp)
-    lw $ra, 16($sp)
-    addi $sp, $sp, 20
-    jr $ra
-
-####################
-## Is Gem Marked ##
-####################
-is_gem_marked:
-    # Input: $a0 = x, $a1 = y
-    # Output: $v0 = 1 if marked, 0 if not
-    la $t0, MATCHED_MARKS
-    li $t1, 24
-    mul $t2, $a1, $t1
-    sll $t3, $a0, 2
-    add $t0, $t0, $t2
-    add $t0, $t0, $t3
-    lw $v0, 0($t0)
-    jr $ra
-
-####################
-## Any Matches Found ##
-####################
-any_matches_found:
-    la $t0, MATCHED_MARKS
-    li $t1, 0
-    li $t2, 78          # 6x13 = 78 cells
-    
-any_match_loop:
-    beq $t1, $t2, no_matches
-    lw $t3, 0($t0)
-    bne $t3, 0, match_found
-    addi $t0, $t0, 4
-    addi $t1, $t1, 1
-    j any_match_loop
-    
-no_matches:
-    li $v0, 0
-    jr $ra
-    
-match_found:
-    li $v0, 1
-    jr $ra
-
-##################
-## Apply Gravity ##
-##################
-apply_gravity:
-    addi $sp, $sp, -16
-    sw $ra, 12($sp)
-    sw $s0, 8($sp)      # x counter
-    sw $s1, 4($sp)      # y counter (from bottom up)
-    sw $s2, 0($sp)      # temp
-    
-    li $s0, 0           # x = 0
-    
-gravity_column_loop:
-    # For each column, move gems down to fill empty spaces
-    li $s1, 12          # start from bottom (y = 12)
-    
-gravity_fall_loop:
-    blt $s1, 0, gravity_next_column
-
-    # Check if current position is empty
-    move $a0, $s0
-    move $a1, $s1
-    jal get_board_value
-    bne $v0, 0, gravity_not_empty
-
-    # Look for first non-empty gem above current position
-    move $t0, $s1
-    addi $t0, $t0, -1       # start looking from row above
-    
-gravity_find_gem_above:
-    blt $t0, 0, gravity_not_empty  # no gem found above
-    
-    move $a0, $s0
-    move $a1, $t0
-    jal get_board_value
-    beq $v0, 0, gravity_continue_search  # empty, keep looking up
-    
-    # Found a gem! Make it fall
-    # Move gem down to empty position
-    la $t1, GAME_BOARD
-    li $t2, 24
-    mul $t3, $s1, $t2    # empty spot y
-    sll $t4, $s0, 2      # x
-    add $t5, $t1, $t3
-    add $t5, $t5, $t4
-    sw $v0, 0($t5)        # Move gem down
-    
-    # Clear the original position
-    mul $t3, $t0, $t2    # original y
-    add $t5, $t1, $t3
-    add $t5, $t5, $t4
-    sw $zero, 0($t5)      # Set original to empty
-    
-    j gravity_not_empty   # move to next position
-    
-gravity_continue_search:
-    addi $t0, $t0, -1
-    j gravity_find_gem_above
-    
-gravity_not_empty:
-    addi $s1, $s1, -1
-    bge $s1, 0, gravity_fall_loop
-    
-gravity_next_column:
-    addi $s0, $s0, 1
-    li $t0, 6
-    blt $s0, $t0, gravity_column_loop
-    
-    lw $s2, 0($sp)
-    lw $s1, 4($sp)
-    lw $s0, 8($sp)
-    lw $ra, 12($sp)
-    addi $sp, $sp, 16
-    jr $ra
-    
-##########################
-## Check Diagonal Matches ##
-##########################
-# Detects triples on "\" (down-right) and "/" (down-left) diagonals.
-# Uses get_board_value + mark_gem_for_clearing.
-check_diagonal_matches:
-    addi $sp, $sp, -16
-    sw   $ra, 12($sp)
-    sw   $s0, 8($sp)       # x
-    sw   $s1, 4($sp)       # y
-    sw   $s2, 0($sp)       # temp
-    
-    li   $s1, 0            # y = 0
-diag_y_loop:
-    li   $s0, 0            # x = 0
-    
-diag_x_loop:
-    # Get current gem at (x, y)
-    move $a0, $s0
-    move $a1, $s1
-    jal  get_board_value
-    move $t0, $v0          # current gem colour
-    beq  $t0, $zero, diag_next_x   # skip empty cells
-
-    ########################
-    # 1) Down-right "\"    #
-    ########################
-    # need x <= 3, y <= 10 so (x+2, y+2) is in 6x13
-    li   $t1, 3
-    bgt  $s0, $t1, skip_down_right
-    li   $t1, 10
-    bgt  $s1, $t1, skip_down_right
-
-    # (x+1, y+1)
-    addi $a0, $s0, 1
-    addi $a1, $s1, 1
-    jal  get_board_value
-    move $t2, $v0
-
-    # (x+2, y+2)
-    addi $a0, $s0, 2
-    addi $a1, $s1, 2
-    jal  get_board_value
-    move $t3, $v0
-
-    bne  $t0, $t2, skip_down_right
-    bne  $t0, $t3, skip_down_right
-
-    # Mark (x,y), (x+1,y+1), (x+2,y+2)
-    move $a0, $s0
-    move $a1, $s1
-    jal  mark_gem_for_clearing
-
-    addi $a0, $s0, 1
-    addi $a1, $s1, 1
-    jal  mark_gem_for_clearing
-
-    addi $a0, $s0, 2
-    addi $a1, $s1, 2
-    jal  mark_gem_for_clearing
-
-skip_down_right:
-
-    ########################
-    # 2) Down-left "/"     #
-    ########################
-    # need x >= 2, y <= 10 so (x-2, y+2) is in bounds
-    li   $t1, 2
-    blt  $s0, $t1, diag_next_x
-    li   $t1, 10
-    bgt  $s1, $t1, diag_next_x
-
-    # (x-1, y+1)
-    addi $a0, $s0, -1
-    addi $a1, $s1,  1
-    jal  get_board_value
-    move $t2, $v0
-
-    # (x-2, y+2)
-    addi $a0, $s0, -2
-    addi $a1, $s1,  2
-    jal  get_board_value
-    move $t3, $v0
-
-    bne  $t0, $t2, diag_next_x
-    bne  $t0, $t3, diag_next_x
-
-    # Mark (x,y), (x-1,y+1), (x-2,y+2)
-    move $a0, $s0
-    move $a1, $s1
-    jal  mark_gem_for_clearing
-
-    addi $a0, $s0, -1
-    addi $a1, $s1,  1
-    jal  mark_gem_for_clearing
-
-    addi $a0, $s0, -2
-    addi $a1, $s1,  2
-    jal  mark_gem_for_clearing
-
-diag_next_x:
-    addi $s0, $s0, 1
-    li   $t1, 6           # width = 6
-    blt  $s0, $t1, diag_x_loop
-
-    addi $s1, $s1, 1
-    li   $t1, 13          # height = 13
-    blt  $s1, $t1, diag_y_loop
-
-    lw $s2, 0($sp)
-    lw $s1, 4($sp)
-    lw $s0, 8($sp)
-    lw $ra, 12($sp)
-    addi $sp, $sp, 16
-    jr $ra
